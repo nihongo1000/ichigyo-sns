@@ -102,8 +102,13 @@ def pack(work):
     # 鍵が混じっていないか（中身は表示しない）
     with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
         text = b"".join(tar.extractfile(m).read() for m in tar.getmembers() if m.isfile())
-    for v in SECRET_VARS:
-        val = os.environ.get(v, "").strip()
+    vals = [(v, os.environ.get(v, "").strip()) for v in SECRET_VARS]
+    try:   # プロジェクト版：合言葉は環境ではなく ~/.sns_pass にある（SETUP_PROJECT.md P1）
+        with open(os.path.expanduser("~/.sns_pass")) as f:
+            vals.append(("SNS_PASS_FILE", f.read().strip()))
+    except OSError:
+        pass
+    for v, val in vals:
         if len(val) >= 8 and (val.encode() in text or val.replace(" ", "").encode() in text):
             die(f"FAIL secret_in_state {v}")
     return blob
